@@ -330,9 +330,33 @@ void main(){P=position;N=normal;M=part;B=tint;st=uv;
 let renderer,controls,sceneBuilt=false,uniforms,anim=null,frame=0,prev=0,tour=false,step=0,selected=0,stopped=false,renderNeeded=true;
 let targetScale=1,points,skyMesh;
 const meshTargets=[];
-function decode(id){
- let data=atob($(id).textContent),a=new Uint8Array(data.length);
- for(let i=0;i<a.length;i++)a[i]=data.charCodeAt(i);$(id).remove();return a.buffer
+function decode(encoded){
+ const raw=atob(encoded);
+ const bytes=new Uint8Array(raw.length);
+ for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+ return bytes;
+}
+async function inflate(encoded){
+ const stream=new Blob([decode(encoded)]).stream().pipeThrough(new DecompressionStream('gzip'));
+ return new Response(stream).arrayBuffer();
+}
+async function loadGeometry(data){
+ const bytes=new Uint8Array(await inflate(data));
+ const headerSize=new DataView(bytes.buffer).getUint32(0,true);
+ const header=JSON.parse(new TextDecoder().decode(bytes.subarray(4,4+headerSize)));
+ // Restore transposed IEEE-754 bytes and delta-encoded indices.
+ let offset=4+headerSize;
+ const attrs=[];
+ for(const [components,count,isIndex] of header.streams){
+  const values=new Uint32Array(components*count);
+  const raw=new Uint8Array(values.buffer);
+  for(let channel=0;channel<components*4;channel++){
+   for(let i=channel;i<raw.length;i+=components*4)raw[i]=bytes[offset++];
+  }
+  if(isIndex)for(let i=1;i<count;i++)values[i]+=values[i-1];
+  attrs.push(isIndex?values:new Float32Array(values.buffer));
+ }
+ return {header,attrs}
 }
 function getTex(blob){
  return new Promise((resolve,reject)=>{
@@ -343,28 +367,31 @@ function getTex(blob){
   },undefined,reject)
  })
 }
-function join(meta,file,offset){
- const materialNames=meta.materials.map(m=>m.name);
- const pieces=meta.meshes.flatMap(mesh=>mesh.primitives);
- let total=0,indices=0;
- for(let p of pieces){total+=meta.accessors[p.attributes.POSITION].count;indices+=meta.accessors[p.indices].count}
- const xyz=new Float32Array(total*3),ns=new Float32Array(total*3),uv=new Float32Array(total*2),ids=new Uint8Array(total),rgb=new Uint8Array(total*3),ix=new Uint32Array(indices);
- function unpack(i,n,Type=Float32Array){
-  const a=meta.accessors[i],buf=meta.bufferViews[a.bufferView];
-  return new Type(file,offset+buf.byteOffset,n*a.count)
+function join({header,attrs}){
+ const total=attrs[0].length/3;
+ const rgb=new Uint8Array(total*3),ids=new Uint8Array(total);
+ let first=0;
+ for(const [material,count,color] of header.groups){
+  ids.fill(material,first,first+count);
+  for(let i=3*first;i<3*(first+count);i+=3){
+   rgb[i]=color[0];rgb[i+1]=color[1];rgb[i+2]=color[2]
+  }
+  first+=count;
  }
- let base=0,cursor=0;
- for(const p of pieces){
-  const att=p.attributes,P=unpack(att.POSITION,3),t=unpack(p.indices,1,Uint32Array),a=p.material;
-  const tint=meta.materials[a].pbrMetallicRoughness.baseColorFactor.slice(0,3).map(k=>Math.round(255*k**(1/2.2)));
-  xyz.set(P,base*3);ns.set(unpack(att.NORMAL,3),base*3);uv.set(unpack(att.TEXCOORD_0,2),base*2);
-  for(let k=0;k<t.length;k++)ix[cursor++]=base+t[k];
-  for(let k=0;k<P.length/3;k++){rgb.set(tint,3*(base+k));ids[base+k]=a}
-  base+=P.length/3
- }
+ const materialNames=header.names;
  const g=new T.BufferGeometry();
- for(const [name,a,size,norm] of [['position',xyz,3],['normal',ns,3],['uv',uv,2],['part',ids,1],['tint',rgb,3,true]])g.setAttribute(name,new T.BufferAttribute(a,size,norm));
- g.setIndex(new T.BufferAttribute(ix,1));
+ g.setAttribute('position',new T.BufferAttribute(attrs[0],3));
+ g.setAttribute('normal',new T.BufferAttribute(attrs[1],3));
+ g.setAttribute('uv',new T.BufferAttribute(attrs[2],2));
+ g.setAttribute('part',new T.BufferAttribute(ids,1));
+ g.setAttribute('tint',new T.BufferAttribute(rgb,3,true));
+ g.setIndex(new T.BufferAttribute(attrs[3],1));
+ if(meshTargets.length){
+  const extra=new T.Mesh(g,meshTargets[0].material);
+  meshTargets.push(extra);
+  scene.add(extra);
+  return;
+ }
  let source=frag;
  materialNames.forEach((m,i)=>source=source.replace(new RegExp('\\b'+m.toUpperCase()+'\\b','g'),String(i)));
  const mat=new T.ShaderMaterial({extensions:{derivatives:true},vertexShader:vert,fragmentShader:source,side:T.DoubleSide,uniforms});
@@ -374,10 +401,43 @@ function join(meta,file,offset){
  s.setAttribute('tint',new T.BufferAttribute(new Uint8Array(s.attributes.position.count*3),3));
  skyMesh=new T.Mesh(s,mat);skyMesh.frustumCulled=false;skyMesh.renderOrder=5;scene.add(skyMesh)
 }
-async function occlusionMap(){
- const packed=await new Response(new Blob([decode('baked')]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
- const t=new T.DataTexture(new Uint8Array(packed),1024,576,T.RGBAFormat);
+async function occlusionMap(data,width,height){
+ const pixels=new Uint8Array(await inflate(data));
+ const t=new T.DataTexture(pixels,width,height,T.RGBAFormat);
  t.minFilter=T.LinearFilter;t.magFilter=T.LinearFilter;t.needsUpdate=true;return t
+}
+function swapTexture(name,texture){
+ const old=uniforms[name].value;
+ uniforms[name].value=texture;
+ old.dispose();
+ request()
+}
+function enhance(){
+ const download=document.createElement('script');
+ download.src=detailURL;
+ download.fetchPriority='low';
+ download.onload=async()=>{
+  download.remove();
+  const data=window.campusDetail;
+  delete window.campusDetail;
+  try{
+   const extra=await loadGeometry(data.mesh);
+   data.mesh=null;
+   join(extra);
+   request();
+   swapTexture('occlusion',await occlusionMap(data.light,1024,576));
+   data.light=null;
+  }catch(error){console.warn('Detail layer',error)}
+ };
+ download.onerror=()=>download.remove();
+ document.head.append(download);
+ if(location.protocol==='file:')return;
+ for(const [key,path] of Object.entries({photo:src[1],atlas:src[0],trees:'./src/tree.png'})){
+  fetch(path,{priority:'low'}).then(response=>{
+   if(!response.ok)throw Error(response.status);
+   return response.blob()
+  }).then(getTex).then(texture=>swapTexture(key,texture)).catch(()=>{});
+ }
 }
 function lighting(){
  const g=new T.BufferGeometry();
@@ -594,7 +654,7 @@ function setup(){
  $('play').onclick=()=>play(!tour);
  $('home').onclick=()=>{setStudy(false);play(false);navigate(keyframes[0],0)};
  for(let id of ['plus','minus'])$(id).onclick=()=>{play(false);const q=state();q[3]=Math.max(64,Math.min(1500,q[3]*(id==='plus'?.75:1.33)));navigate(q,selected,420)};
- $('layoutBtn').onclick=()=>{compare(false);panels($('plan').hidden?'plan':'')};
+ $('layoutBtn').onclick=()=>{$('map').src=src[0];compare(false);panels($('plan').hidden?'plan':'')};
  $('mood').onclick=()=>{setStudy(false);compare(false);panels($('panel').hidden?'panel':'')};
  $('compare').onclick=()=>compare($('reference').hidden);
  $('mapbox').onclick=e=>{
@@ -634,21 +694,24 @@ function fail(e){
  $('reference').src=src[1]||'./src/shot.jpg';$('reference').hidden=false
  $('error').hidden=false;
  $('error').innerHTML='当前设备没有可用的三维渲染环境，已停止绘制。<br><a href="Konggang.html">返回光影漫游</a> <button id="see">查看图一</button>';
- $('see').hidden=!src.length; $('see').onclick=()=>{const p=$('reference');p.src=p.src===src[0]?src[1]:src[0];$('see').textContent=p.src===src[0]?'查看图二':'查看图一'}
+ $('see').hidden=!src.length; $('see').onclick=()=>{const p=$('reference');p.src=p.getAttribute('src')===src[0]?src[1]:src[0];$('see').textContent=p.getAttribute('src')===src[0]?'查看图二':'查看图一'}
 }
 async function init(){
  if(!window.DecompressionStream){
   location.replace('./Konggang.html');
   return
  }
- const file=await new Response(new Blob([decode('mesh')]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),start=new DataView(file).getUint32(12,true);
- const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(file,20,start))),offset=start+28;
- const [map,leaf,sign]=meta.images.map(({bufferView,mimeType:type})=>{let b=meta.bufferViews[bufferView];return new Blob([new Uint8Array(file,offset+b.byteOffset,b.byteLength)],{type})});
- const shot=new Blob([decode('shoot')],{type:'image/jpeg'});
- src=[URL.createObjectURL(map),URL.createObjectURL(shot)];
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('WebGL context lost')});
  renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power',alpha:false});
  renderer.debug.onShaderError=(gl,program,vs,fs)=>{throw Error(gl.getShaderInfoLog(vs)+gl.getShaderInfoLog(fs))};
+ src=['./src/map.jpg','./src/shot.jpg'];
+ const [core,atlas,photo,trees,crest,occlusion]=await Promise.all([
+  loadGeometry(startup.mesh),
+  ...startup.textures.map(value=>getTex(new Blob([decode(value)],{type:'image/webp'}))),
+  getTex(new Blob([decode(startup.logo)],{type:'image/png'})),
+  occlusionMap(startup.light,256,144)
+ ]);
+ startup=null;
  controls=new OrbitControls(cam,canvas);
  controls.enableDamping=false;controls.minDistance=63;controls.maxDistance=1520;controls.minPolarAngle=.006;controls.maxPolarAngle=1.41;controls.screenSpacePanning=false;
  controls.addEventListener('start',()=>{drag=true;if(!travel)play(false);panels()});
@@ -659,12 +722,13 @@ async function init(){
   let q=controls.target;const clipped=v(T.MathUtils.clamp(q.x,95,1960),T.MathUtils.clamp(q.y,0,75),T.MathUtils.clamp(q.z,89,1160));
   cam.position.add(clipped.clone().sub(q));q.copy(clipped);request()
  });
- uniforms={crest:{value:await getTex(sign)},occlusion:{value:await occlusionMap()},study:{value:0},sheen:{value:1},clockSec:{value:0},atlas:{value:await getTex(map)},trees:{value:await getTex(leaf)},photo:{value:await getTex(shot)},dusk:{value:0},lights:{value:1},gain:{value:1},resolution:{value:1}};
- join(meta,file,offset);lighting();setup();$('map').src=src[0];move(keyframes[0]);mark(0);play(false);grade();resize();
+ uniforms={crest:{value:crest},occlusion:{value:occlusion},study:{value:0},sheen:{value:1},clockSec:{value:0},atlas:{value:atlas},trees:{value:trees},photo:{value:photo},dusk:{value:0},lights:{value:1},gain:{value:1},resolution:{value:1}};
+ join(core);lighting();setup();move(keyframes[0]);mark(0);play(false);grade();resize();
  if(location.hash==="#clean")immersive(true);
  if(location.hash==="#details"){move(keyframes[9]);mark(9);panels('modelPanel')}
  sceneBuilt=true;
  if(location.hash==='#tour')beginFilm(!reduced.matches);
- resize();renderer.render(scene,cam);$('wait').hidden=true
+ resize();renderer.render(scene,cam);$('wait').hidden=true;
+ requestAnimationFrame(()=>requestAnimationFrame(enhance))
 }
 init().catch(fail)

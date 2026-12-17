@@ -5,7 +5,7 @@
 <meta name="description" content="从南门出发，跟随镜头游览桂林理工大学南宁分校空港校区。">
 <meta property="og:title" content="空港校区 · 暮光漫游">
 <meta property="og:image" content="https://huanghd1.github.io/gllgdx-dong/src/shot.jpg">
-<link rel="preload" href="./src/shot.jpg" as="image">
+<link rel="preload" href="./views/t14.jpg" as="image">
 <style>
 *{box-sizing:border-box}
 :root{--margin:clamp(19px,3.4vw,68px);--glass:rgba(13,21,28,.77);--stroke:1px solid #fff3;--gold:#ffdb9c;color-scheme:dark}
@@ -87,7 +87,7 @@ output{font:13px Arial;color:var(--gold);width:41px;text-align:right}
 @media(max-width:480px){header img{width:32vw}nav{gap:0}nav button,nav a{min-width:32px;padding:0}}
 @media(max-width:345px){header img{width:28vw}nav button,nav a{min-width:30px}}
 
-#wait{pointer-events:auto;background:linear-gradient(#0a141e49,#0813224d 36%,#050e19ef),url("./src/shot.jpg") center/cover #0e1823;align-items:end;padding-bottom:max(12vh,env(safe-area-inset-bottom))}
+#wait{pointer-events:auto;background:linear-gradient(#0a141e49,#0813224d 36%,#050e19ef),url("./views/t14.jpg") center/cover #0e1823;align-items:end;padding-bottom:max(12vh,env(safe-area-inset-bottom))}
 #wait strong{font:500 clamp(30px,5vw,48px) serif;letter-spacing:.15em}
 #wait span{display:block;margin:14px 0 22px;color:white}
 #wait a{background:#101c2bbf;border:1px solid #ffffff60;font-size:14px;min-height:44px}
@@ -109,7 +109,7 @@ output{font:13px Arial;color:var(--gold);width:41px;text-align:right}
 <canvas id="world" tabindex="0" aria-label="交互式三维校园，可拖动旋转，滚轮缩放，双击定位"></canvas>
 <img id="reference" hidden alt="用户提供的参考图">
 <div id="shell">
-<header><img alt="桂林理工大学南宁分校" src="LOGO">
+<header><img alt="桂林理工大学南宁分校" src="./src/emblem.png">
 <nav>
 <a href="Konggang.html" aria-label="回到光影漫游">‹ <span>光影漫游</span></a>
 <button id="structure" title="建筑构造与素模" aria-label="建筑构造" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg><span>构造</span></button>
@@ -153,17 +153,12 @@ output{font:13px Arial;color:var(--gold);width:41px;text-align:right}
 </section>
 <div id="tag" hidden></div>
 </div>
-<div id="wait"><img src="LOGO" alt="桂林理工大学南宁分校"><div>
+<div id="wait"><img src="./src/emblem.png" alt="桂林理工大学南宁分校"><div>
 <strong>空港校区</strong>
 <progress aria-label="正在加载三维场景"></progress>
 <span>正在加载三维漫游</span>
 <a href="./Konggang.html">直接看光影漫游</a>
 </div></div><div id="error" hidden></div>
-<script type="application/octet-stream" id="baked">BAKE64</script>
-<script type="application/octet-stream" id="mesh">MODEL64</script>
-<script type="application/octet-stream" id="shoot">SHOT64</script>
-<script>/*THREE*/</script>
-<script>/*ORBIT*/
-const layout=LAYOUT;
-/*VIEW*/
-</script></body></html>
+<script defer src="./src/three.min.js"></script>
+<script defer src="SCENE_URL"></script>
+</body></html>
