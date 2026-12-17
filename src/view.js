@@ -484,7 +484,8 @@ function setupFilm(){
 }
 
 
-let budget=670000,slow=0,fast=0;
+const handheld=matchMedia("(pointer: coarse)").matches;
+let budget=handheld?430000:670000,slow=0,fast=0;
 function adapt(ms){
  if(ms>73){slow++;fast=0}else if(ms<46){fast++;slow=0}else{fast=0}
  if(slow>=7){budget=Math.max(358400,Math.round(budget*.75));slow=0}
@@ -494,6 +495,7 @@ function resize(){
  if(!renderer)return;
  let w=innerWidth,h=innerHeight,cap=high?3686400:drag||anim||tour||running||scrubbing?budget:1670000;
  targetScale=Math.min(high?Math.max(1.4,devicePixelRatio||1):devicePixelRatio||1,high?2:1.55,Math.sqrt(cap/(w*h)));
+ if(handheld)targetScale=Math.min(targetScale,Math.sqrt((high?1600000:960000)/(w*h)));
  let a=Math.round(targetScale*w),b=Math.round(targetScale*h);
  if(a!==canvas.width||b!==canvas.height)renderer.setSize(a,b,false);
  cam.aspect=w/h;cam.near=Math.max(2.8,Math.min(35,cam.position.y*.065));cam.fov=2*Math.atan(Math.tan(lens*Math.PI/360)*Math.min(1.72,Math.max(1,1.59/cam.aspect)))*180/Math.PI;cam.updateProjectionMatrix();
@@ -629,12 +631,16 @@ function fail(e){
  console.warn(String(e));stopped=true;sceneBuilt=false;
  try{renderer?.dispose()}catch{}
  $('wait').hidden=true;$('shell').hidden=true;
- if(src[1]){$('reference').src=src[1];$('reference').hidden=false}
+ $('reference').src=src[1]||'./src/shot.jpg';$('reference').hidden=false
  $('error').hidden=false;
  $('error').innerHTML='当前设备没有可用的三维渲染环境，已停止绘制。<br><a href="Konggang.html">返回光影漫游</a> <button id="see">查看图一</button>';
- $('see').onclick=()=>{const p=$('reference');p.src=p.src===src[0]?src[1]:src[0];$('see').textContent=p.src===src[0]?'查看图二':'查看图一'}
+ $('see').hidden=!src.length; $('see').onclick=()=>{const p=$('reference');p.src=p.src===src[0]?src[1]:src[0];$('see').textContent=p.src===src[0]?'查看图二':'查看图一'}
 }
 async function init(){
+ if(!window.DecompressionStream){
+  location.replace('./Konggang.html');
+  return
+ }
  const file=await new Response(new Blob([decode('mesh')]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),start=new DataView(file).getUint32(12,true);
  const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(file,20,start))),offset=start+28;
  const [map,leaf,sign]=meta.images.map(({bufferView,mimeType:type})=>{let b=meta.bufferViews[bufferView];return new Blob([new Uint8Array(file,offset+b.byteOffset,b.byteLength)],{type})});
