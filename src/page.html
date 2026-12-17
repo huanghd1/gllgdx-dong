@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>空港校区 · 暮光漫游</title>
+<style>
+*{box-sizing:border-box}
+:root{--margin:clamp(19px,3.4vw,68px);--glass:rgba(13,21,28,.77);--stroke:1px solid #fff3;--gold:#ffdb9c;color-scheme:dark}
+body{margin:0;overflow:hidden;background:#0c1116;color:#fff;font:14px/1.5 "Microsoft Yahei UI","PingFang SC",sans-serif;user-select:none}
+button,a{font:inherit;color:inherit;text-decoration:none;cursor:pointer;background:none;border:0;display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:24px;min-height:39px;min-width:39px;padding:0 13px;white-space:nowrap;touch-action:manipulation}
+button:hover,a:hover{background:#ffffff23}
+button[aria-pressed=true],button[aria-expanded=true]{color:var(--gold);background:#fff1}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button svg{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.6;width:18px;height:18px}
+[hidden]{display:none!important}
+#world,#shell,#wait,#reference{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#world{cursor:grab;outline:0;content-visibility:auto;contain-intrinsic-size:auto 100vw auto 100vh}
+#world:active{cursor:grabbing}
+#shell{pointer-events:none;background:linear-gradient(0deg,#060d15c9,transparent 23%,transparent 84%,#0b111c68)}
+#shell :is(button,a,aside,section,nav,input){pointer-events:auto}
+header,footer,.row{display:flex;justify-content:space-between;align-items:center}
+header,footer{position:absolute;left:var(--margin);right:var(--margin)}
+header{top:max(20px,3.7vh)}
+header img{width:clamp(202px,19vw,300px);filter:drop-shadow(0 2px 4px #0006)}
+nav,.glass,.row.glass,aside,section,.tools{background:var(--glass);border:var(--stroke);box-shadow:0 6px 22px #04132120}
+nav,.tools{display:flex;gap:2px;padding:3px;border-radius:28px;font-size:13px}
+.tools{position:absolute;top:47%;transform:translateY(-50%);right:var(--margin);flex-direction:column}
+.tools button{padding:0}
+footer{bottom:max(20px,4.5vh);align-items:flex-end;gap:28px}
+.place{min-width:213px;text-shadow:0 2px 9px #050a11}
+.place small{font:10px Arial;letter-spacing:.23em;color:var(--gold)}
+.place h1{font:500 clamp(27px,2.65vw,50px)/1.25 "Songti SC",SimSun,serif;letter-spacing:.1em;margin:10px 0 9px}
+.place span{font-size:12px;color:#fcfcfcd0;letter-spacing:.1em}
+#ribbon{padding:5px;display:flex;align-items:center;gap:5px;min-width:0;border-radius:40px}
+#places{display:flex;scrollbar-width:none;overflow:auto}
+#places button{font-size:13px;padding-inline:15px}
+#places button[aria-pressed=true]{color:#1a2731;background:#fff4de}
+#play{color:#18242a;background:#fff;padding:0}
+#play svg{fill:currentColor}
+aside,section{position:absolute;top:calc(max(20px,3.7vh) + 60px);right:var(--margin);padding:16px 18px 18px;width:min(340px,91vw);border-radius:20px;background:#0e171ef5;max-height:calc(100dvh - 108px);overflow:auto}
+h2{font-size:16px;font-weight:500;margin:0}
+label{display:flex;gap:12px;align-items:center;margin:18px 0;font-size:13px}
+input{flex:1;min-width:0;accent-color:#ffdb9c}
+output{font:13px Arial;color:var(--gold);width:41px;text-align:right}
+.notes{font-size:12px;color:#cad0d5;line-height:1.8;margin:10px 0 0}
+#plan{width:min(465px,91vw)}
+#map{width:100%;display:block;border-radius:9px}
+#mapbox{position:relative;cursor:crosshair;margin-top:9px}
+#pin{position:absolute;transform:translate(-50%,-50%);width:11px;height:11px;background:var(--gold);border:2px solid #fff;box-shadow:0 0 0 7px #ffc57636;border-radius:50%;pointer-events:none}
+#reference{background:#090d11;object-fit:contain}
+#wait{display:grid;place-items:center;text-align:center;letter-spacing:.12em;background:#0f1820;pointer-events:none}
+#wait span{color:#ffdb9c;font-size:12px;letter-spacing:.2em}
+#error{position:fixed;left:var(--margin);top:28%;background:#101c25e6;padding:16px;border-radius:14px;max-width:80vw;pointer-events:auto}
+#tag{position:absolute;top:15%;left:50%;transform:translateX(-50%);padding:7px 18px;background:#0c151ded;border-radius:18px;white-space:nowrap}
+@media(max-width:1000px){#places button{padding-inline:11px}.place{min-width:190px}footer{gap:12px}header img{width:180px}}
+@media(max-width:780px){nav button span,nav a span{display:none}nav button{padding:0}nav a{padding:0 9px;font-size:12px}nav{gap:0}header img{width:min(36vw,192px)}.place{min-width:0}.place span{font-size:11px}footer{display:block}.place{margin-bottom:14px}.tools{top:43%}#ribbon{width:100%}}
+@media(max-width:400px){:root{--margin:12px}nav button,nav a{min-width:33px}header img{width:34vw}}
+@media(max-height:520px){header{top:10px}footer{bottom:10px;display:flex}.place small,.place span{display:none}.place h1{font-size:23px;white-space:nowrap}.place{margin-bottom:0}.tools{top:50%;flex-direction:row}#ribbon{width:auto}aside,section{top:64px;max-height:calc(100dvh - 78px)}}
+
+#journey,#run{background:linear-gradient(120deg,#fff2d9,#f8ce94);color:#1b2026;font-weight:600}
+#journey{font-size:13px;padding-inline:15px;flex:none}
+#journey:hover,#run:hover{background:#fff0ce}
+#ribbon{padding:6px}
+#play{background:#ffffff14;color:white;flex:none}
+#places button{padding-inline:12px}
+#player{width:min(870px,68vw);border-radius:20px;padding:10px 14px 9px;min-width:0;background:#0a121dd9}
+#line,#stops{display:flex;align-items:center;gap:6px}
+#line button{padding:0;min-width:35px;min-height:35px}
+#run svg{fill:currentColor}
+#stamp{font:12px Arial,sans-serif;letter-spacing:.08em;color:#fff5df;font-variant-numeric:tabular-nums;white-space:nowrap}
+#seek{appearance:none;width:0;min-width:28px;flex:1;cursor:pointer;height:28px;background:linear-gradient(to right,#ffd69c var(--done,0%),#ffffff3d var(--done,0%)) center/100% 3px no-repeat;margin:0 10px 0 5px;touch-action:none}
+#seek::-webkit-slider-thumb{appearance:none;width:11px;height:11px;border-radius:50%;background:#ffe1ac;box-shadow:0 0 9px #ffb15477}
+#seek::-moz-range-thumb{background:#ffe1ac;border-radius:50%;border:none}
+#speed{color:var(--gold);font-size:13px}
+#stops{overflow:auto;scrollbar-width:none;justify-content:space-between;margin-top:6px}
+#stops button{min-height:30px;font-size:12px;padding:0 8px;color:#d4dbe3}
+#stops button[aria-current=step]{background:#fae2b921;color:#ffdda8}
+@media(max-width:780px){#player{width:100%}#player{padding:9px 10px}#line{gap:2px}#stamp{font-size:11px;letter-spacing:0}#journey{padding:0 12px}}
+@media(max-width:380px){#restart{display:none}}
+@media(max-height:520px){#stops{display:none}#player{width:74%}.place h1{font-size:17px}.place{flex:none}}
+#details{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0}
+#details button{font-size:13px;background:#ffffff0e;border-radius:9px}
+#details button:hover{background:#ffffff24}#study{width:100%;color:var(--gold)}
+@media(max-width:480px){header img{width:32vw}nav{gap:0}nav button,nav a{min-width:32px;padding:0}}
+@media(max-width:345px){header img{width:28vw}nav button,nav a{min-width:30px}}
+</style></head>
+<body>
+<canvas id="world" tabindex="0" aria-label="交互式三维校园，可拖动旋转，滚轮缩放，双击定位"></canvas>
+<img id="reference" hidden alt="用户提供的参考图">
+<div id="shell">
+<header><img alt="桂林理工大学南宁分校" src="LOGO">
+<nav>
+<a href="Konggang.html" aria-label="回到光影漫游">‹ <span>光影漫游</span></a>
+<button id="structure" title="建筑构造与素模" aria-label="建筑构造" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg><span>构造</span></button>
+<button id="layoutBtn" data-icon="map" aria-label="定位地图" aria-expanded="false"><span>地图</span></button>
+<button id="compare" data-icon="image" aria-label="查看参考图" aria-pressed="false"><span>原图</span></button>
+<button id="mood" data-icon="sun" aria-label="光影设置" aria-expanded="false"><span>光影</span></button>
+<button id="hide" data-icon="hide" aria-label="全景，轻点画面或按 H 恢复" title="全景，轻点画面或按 H 恢复"><span>全景</span></button>
+</nav></header>
+<div class="tools"><button id="home" data-icon="home" aria-label="复位到图二角度" title="复位到图二角度"></button><button id="plus" data-icon="plus" aria-label="放大"></button><button id="minus" data-icon="minus" aria-label="缩小"></button></div>
+<footer>
+<div class="place"><small id="counter">KONGGANG　/　01</small><h1 id="caption">暮色全景</h1><span>空港校区　·　三维漫游</span></div>
+<div id="ribbon" class="glass"><button id="journey"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 5v14l11-7z"/></svg>全校巡游</button><button id="play" title="九景轮播"></button><div id="places"></div></div>
+<div id="player" class="glass" hidden>
+<div id="line"><button id="run"></button><button id="restart" title="从南门重播" aria-label="从南门重播"><svg viewBox="0 0 24 24"><path d="M5 6v5h5M5 11a8 8 0 1 1 1 6"/></svg></button>
+<input id="seek" type="range" value="0" min="0" max="100" step="0.1" aria-label="全校巡游进度">
+<time id="stamp">00:00 / 01:40</time>
+<button id="speed" aria-label="播放速度" title="切换播放速度">1×</button>
+<button id="exit" data-icon="close" title="退出巡游" aria-label="退出巡游"></button></div>
+<div id="stops"></div>
+</div>
+</footer>
+<aside id="modelPanel" hidden>
+<div class="row"><h2>建筑与道路</h2><button data-icon="close" aria-label="关闭" class="close"></button></div>
+<div id="details"></div>
+<button id="study" class="glass" aria-pressed="false">查看素模</button>
+<p class="notes">切到素模可隐藏树木、贴图和灯光，查看窗框深度、连廊斜撑和路缘。拖动可环绕，滚轮可近看。</p>
+</aside>
+<aside id="panel" hidden>
+<div class="row"><h2>暮色与灯光</h2><button data-icon="close" aria-label="关闭" class="close"></button></div>
+<label>入夜<input id="dusk" type="range" min="0" max="100" value="0"><output></output></label>
+<label>楼灯<input id="lights" type="range" min="0" max="165" value="102"><output></output></label>
+<label>反射<input id="sheen" type="range" min="0" max="165" value="105"><output></output></label>
+<label>曝光<input id="gain" type="range" min="60" max="145" value="100"><output></output></label>
+<div class="row"><button id="reset">恢复默认</button><button class="glass" id="detail" aria-pressed="false">精细静帧</button></div>
+<p class="notes">拖动环绕，右键或双指平移，双击地面定位。静置后停止绘制。巡游中点空格暂停或继续，按 H 隐藏界面。精细静帧只在停下时提高分辨率。</p>
+</aside>
+<section id="plan" hidden>
+<div class="row"><h2>图一 · 点选位置</h2><button data-icon="close" aria-label="关闭" class="close"></button></div>
+<div id="mapbox"><img id="map" draggable="false" alt="图一建筑位置"><i id="pin"></i></div>
+<p class="notes">选取图中位置，镜头将飞到对应区域。楼高、屋背和地势按图推估。图二用于取景和远山背景。</p>
+</section>
+<div id="tag" hidden></div>
+</div>
+<div id="wait"><div>空港校区<br><span>正在装配三维场景</span></div></div><div id="error" hidden></div>
+<script type="application/octet-stream" id="baked">BAKE64</script>
+<script type="application/octet-stream" id="mesh">MODEL64</script>
+<script type="application/octet-stream" id="shoot">SHOT64</script>
+<script>/*THREE*/</script>
+<script>/*ORBIT*/
+const layout=LAYOUT;
+/*VIEW*/
+</script></body></html>

@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+src/*.glb
+src/lighting.gz
+src/layout.json
+src/index.tmp
